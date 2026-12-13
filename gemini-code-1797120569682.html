@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STM32 Bluetooth Serial Monitor</title>
+  <style>
+    :root {
+      --bg-dark: #120d14;
+      --panel-bg: #1e1622;
+      --accent: #7a1c3b;
+      --accent-hover: #9e244d;
+      --text-main: #f3eef5;
+      --text-muted: #a699ad;
+      --border-color: #36283d;
+      --terminal-bg: #0c090e;
+      --success: #2ea043;
+      --danger: #da3633;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      background-color: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .title-group h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--danger);
+    }
+
+    .status-dot.connected {
+      background-color: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select, input, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--terminal-bg);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    button {
+      background-color: var(--accent);
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background-color: var(--accent-hover);
+    }
+
+    button.secondary {
+      background-color: #2c2131;
+      border: 1px solid var(--border-color);
+    }
+
+    button.secondary:hover {
+      background-color: #3d2e44;
+    }
+
+    button.disconnect {
+      background-color: var(--danger);
+    }
+
+    .terminal {
+      background-color: var(--terminal-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      height: 400px;
+      padding: 16px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: #e2d9e8;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-line {
+      margin-bottom: 4px;
+    }
+
+    .timestamp {
+      color: #7d6b87;
+      font-size: 0.8rem;
+      margin-right: 8px;
+    }
+
+    .input-bar {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .input-bar input {
+      flex: 1;
+    }
+
+    .footer-tools {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="title-group">
+      <h1>STM32 Bluetooth Serial Monitor</h1>
+      <div class="status-badge">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Disconnected</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <select id="baudRate">
+        <option value="9600" selected>9600 Baud</option>
+        <option value="115200">115200 Baud</option>
+        <option value="38400">38400 Baud</option>
+        <option value="57600">57600 Baud</option>
+      </select>
+      <button id="connectBtn">Connect Bluetooth</button>
+    </div>
+  </div>
+
+  <div class="terminal" id="terminal"></div>
+
+  <div class="input-bar">
+    <input type="text" id="sendInput" placeholder="Send command to STM32..." disabled>
+    <button id="sendBtn" disabled>Send</button>
+  </div>
+
+  <div class="footer-tools">
+    <div>
+      <label><input type="checkbox" id="autoScroll" checked> Auto-scroll</label>
+      <label style="margin-left: 15px;"><input type="checkbox" id="showTimestamp" checked> Timestamps</label>
+    </div>
+    <div class="controls">
+      <button class="secondary" id="clearBtn">Clear</button>
+      <button class="secondary" id="downloadBtn">Download Log</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let port;
+  let reader;
+  let writer;
+  let keepReading = false;
+  let rawLogs = "";
+
+  const connectBtn = document.getElementById('connectBtn');
+  const baudRateSelect = document.getElementById('baudRate');
+  const terminal = document.getElementById('terminal');
+  const sendInput = document.getElementById('sendInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const autoScrollCheck = document.getElementById('autoScroll');
+  const timestampCheck = document.getElementById('showTimestamp');
+
+  function appendLog(text, isSystem = false) {
+    const line = document.createElement('div');
+    line.className = 'log-line';
+
+    const now = new Date().toLocaleTimeString();
+    rawLogs += `[${now}] ${text}\n`;
+
+    if (timestampCheck.checked) {
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'timestamp';
+      timeSpan.textContent = `[${now}]`;
+      line.appendChild(timeSpan);
+    }
+
+    const textSpan = document.createElement('span');
+    textSpan.textContent = text;
+    if (isSystem) textSpan.style.color = '#b86b84';
+    line.appendChild(textSpan);
+
+    terminal.appendChild(line);
+
+    if (autoScrollCheck.checked) {
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+  }
+
+  async function connectSerial() {
+    if (!("serial" in navigator)) {
+      alert("Web Serial API is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
+      return;
+    }
+
+    try {
+      port = await navigator.serial.requestPort();
+      const baudRate = parseInt(baudRateSelect.value);
+      await port.open({ baudRate });
+
+      keepReading = true;
+      updateUIState(true);
+      appendLog(`Connected at ${baudRate} baud.`, true);
+
+      const textEncoder = new TextEncoderStream();
+      textEncoder.readable.pipeTo(port.writable);
+      writer = textEncoder.writable.getWriter();
+
+      readLoop();
+    } catch (error) {
+      appendLog(`Connection error: ${error.message}`, true);
+    }
+  }
+
+  async function readLoop() {
+    const textDecoder = new TextDecoderStream();
+    const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+    reader = textDecoder.readable.getReader();
+
+    let buffer = "";
+
+    try {
+      while (keepReading) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          buffer += value;
+          let lines = buffer.split(/\r?\n/);
+          buffer = lines.pop();
+          for (let line of lines) {
+            if (line.trim() !== "") {
+              appendLog(line);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      if (keepReading) {
+        appendLog(`Read error: ${error.message}`, true);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async function disconnectSerial() {
+    keepReading = false;
+    try {
+      if (reader) {
+        await reader.cancel();
+      }
+      if (writer) {
+        await writer.close();
+      }
+      if (port) {
+        await port.close();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    updateUIState(false);
+    appendLog("Disconnected.", true);
+  }
+
+  function updateUIState(connected) {
+    if (connected) {
+      connectBtn.textContent = "Disconnect";
+      connectBtn.classList.add('disconnect');
+      statusDot.classList.add('connected');
+      statusText.textContent = "Connected";
+      baudRateSelect.disabled = true;
+      sendInput.disabled = false;
+      sendBtn.disabled = false;
+    } else {
+      connectBtn.textContent = "Connect Bluetooth";
+      connectBtn.classList.remove('disconnect');
+      statusDot.classList.remove('connected');
+      statusText.textContent = "Disconnected";
+      baudRateSelect.disabled = false;
+      sendInput.disabled = true;
+      sendBtn.disabled = true;
+    }
+  }
+
+  async function sendData() {
+    const text = sendInput.value;
+    if (!text || !writer) return;
+    await writer.write(text + "\n");
+    appendLog(`> ${text}`, true);
+    sendInput.value = "";
+  }
+
+  connectBtn.addEventListener('click', () => {
+    if (port && port.readable) {
+      disconnectSerial();
+    } else {
+      connectSerial();
+    }
+  });
+
+  sendBtn.addEventListener('click', sendData);
+  sendInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendData();
+  });
+
+  clearBtn.addEventListener('click', () => {
+    terminal.innerHTML = "";
+    rawLogs = "";
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    const blob = new Blob([rawLogs], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stm32-log-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+</script>
+
+</body>
+</html>
